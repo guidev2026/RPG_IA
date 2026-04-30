@@ -71,10 +71,12 @@ public class ChatController {
 
         // Passamos o contexto rigidamente para manter a IA na linha
         String instrucaoCurta = String.format(
-                "DADOS: [Nome: %s, HP: %d, Físico: %d]. " +
+                "DADOS ATUAIS: [Nome: %s, HP: %d, Físico: %d]. " +
                         "AÇÃO DO JOGADOR: %s. " +
-                        "REGRA VITAL: Se essa ação for perigosa ou causar ferimento, VOCÊ DEVE OBRIGATORIAMENTE executar a ferramenta 'aplicarDano' ANTES de responder. " +
-                        "INSTRUÇÃO FINAL: Narre a consequência dessa ação de forma visceral (máximo 2 parágrafos) e pergunte o que eu faço.",
+                        "REGRAS VITAIS (USE AS TOOLS OBRIGATORIAMENTE ANTES DE NARRAR SE APLICÁVEL): " +
+                        "1. Se a ação causar ferimento a Kaelen, use 'aplicarDano'. " +
+                        "2. Se Kaelen roubar, ganhar, comprar ou pegar qualquer objeto, use 'adicionarItemAoInventario'. " +
+                        "INSTRUÇÃO FINAL: Narre a consequência visceralmente e termine com uma pergunta.",
                 heroi.getNome(), heroi.getHpAtual(), heroi.getFisico(), acao
         );
 

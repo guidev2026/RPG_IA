@@ -1,9 +1,9 @@
 package com.rpgia.game.model;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 public class Jogador {
@@ -24,6 +24,14 @@ public class Jogador {
     private int fisico;
     private int agilidade;
     private int intelecto;
+
+    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @JoinColumn(name = "jogador_id")
+    private List<Item> inventario = new ArrayList<>();
+
+    // Gere o Getter e Setter para o inventario
+    public List<Item> getInventario() { return inventario; }
+    public void setInventario(List<Item> inventario) { this.inventario = inventario; }
 
     // Construtor vazio obrigatório para o Spring/JPA
     public Jogador() {
