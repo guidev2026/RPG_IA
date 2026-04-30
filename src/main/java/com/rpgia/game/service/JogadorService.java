@@ -14,37 +14,51 @@ public class JogadorService {
         this.repo = repo;
     }
 
-    // 1. Regra de Dano (Movida para cá)
-    public String processarDano(int dano, String motivo) {
-        try {
-            Jogador j = repo.findAll().stream().findFirst().orElseThrow();
-            int novoHp = Math.max(0, j.getHpAtual() - dano);
-            j.setHpAtual(novoHp);
-            repo.save(j);
-
-            if (novoHp == 0) {
-                return "CRÍTICO: Dano de " + dano + " aplicado por '" + motivo + "'. O HP CHEGOU A ZERO! Kaelen caiu. Narre o nocaute ou a morte.";
-            }
-            return "Dano de " + dano + " aplicado com sucesso por '" + motivo + "'. HP restante: " + novoHp;
-        } catch (Exception e) {
-            return "Erro interno ao aplicar dano.";
-        }
+    // Método helper privado — elimina o findAll().stream().findFirst() repetido
+    private Jogador buscarJogador() {
+        return repo.findTopByOrderByIdAsc()
+                .orElseThrow(() -> new IllegalStateException("Nenhum jogador encontrado."));
     }
 
-    // 2. NOVA REGRA: Adicionar Item
-    public String adicionarItem(String nomeItem, String descricao) {
-        try {
-            Jogador j = repo.findAll().stream().findFirst().orElseThrow();
+    public Jogador criarJogador() {
+        repo.deleteAll();
+        Jogador heroi = new Jogador();
+        heroi.setNome("Kaelen");
+        heroi.setHpMaximo(20);
+        heroi.setHpAtual(20);
+        heroi.setFisico(18);
+        heroi.setAgilidade(10);
+        heroi.setIntelecto(8);
+        heroi.setOrigem("Ex-soldado exilado.");
+        return repo.save(heroi);
+    }
 
-            // Cria o item e joga na mochila do Kaelen
-            Item novoItem = new Item(nomeItem, descricao, 1);
-            j.getInventario().add(novoItem);
+    public Jogador buscarStatus() {
+        return buscarJogador();
+    }
 
-            repo.save(j); // O Hibernate salva o Kaelen e o Item no banco automaticamente (Cascade)
+    public String processarDano(int dano, String motivo) {
+        Jogador j = buscarJogador();
+        int novoHp = Math.max(0, j.getHpAtual() - dano);
+        j.setHpAtual(novoHp);
+        repo.save(j);
 
-            return "O item '" + nomeItem + "' foi adicionado ao inventário de Kaelen com sucesso. Informe isso ao jogador na narração.";
-        } catch (Exception e) {
-            return "Erro ao adicionar item no banco de dados.";
+        if (novoHp == 0) {
+            return "CRÍTICO: Dano de " + dano + " por '" + motivo + "'. HP ZERADO! Narre a queda de Kaelen.";
         }
+        return "Dano de " + dano + " por '" + motivo + "'. HP restante: " + novoHp;
+    }
+
+    public String adicionarItem(String nomeItem, String descricao) {
+        Jogador j = buscarJogador();
+        j.getInventario().add(new Item(nomeItem, descricao, 1));
+        repo.save(j);
+        return "Item '" + nomeItem + "' adicionado ao inventário. Informe ao jogador na narração.";
+    }
+
+    public String consultarFicha() {
+        Jogador j = buscarJogador();
+        return String.format("Ficha: Físico %d, Agilidade %d, Intelecto %d. HP: %d/%d.",
+                j.getFisico(), j.getAgilidade(), j.getIntelecto(), j.getHpAtual(), j.getHpMaximo());
     }
 }
