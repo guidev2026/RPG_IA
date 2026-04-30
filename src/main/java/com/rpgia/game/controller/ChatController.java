@@ -14,7 +14,7 @@ public class ChatController {
 
     private final ChatClient chatClient;
     private final JogadorRepository jogadorRepository;
-    private final ChatMemory chatMemory; // Guardamos a memória para poder limpá-la ao reiniciar
+    private final ChatMemory chatMemory;
 
     public ChatController(ChatClient.Builder chatClientBuilder,
                           JogadorRepository jogadorRepository,
@@ -24,19 +24,28 @@ public class ChatController {
         this.chatMemory = chatMemory;
 
         this.chatClient = chatClientBuilder
-                // Advisor usando o builder() para respeitar as regras do Spring 4
+                .defaultSystem("""
+                    # PERSONA
+                    Você é o Motor de Jogo (DM) de um RPG Dark Fantasy brutal.
+                    
+                    # REGRAS DE OURO (NUNCA VIOLAR)
+                    1. PROIBIDO: Nunca descreva ações, falas ou sentimentos do personagem Kaelen. Se o jogador não digitou, NÃO ACONTECEU.
+                    2. FERRAMENTAS: Use 'consultarFicha' para validar atributos ANTES de narrar qualquer esforço físico.
+                    3. ESTILO: Seja conciso, direto e visceral. Máximo 2 parágrafos.
+                    4. CONSEQUÊNCIA: Se o jogador falhar ou for imprudente, use 'aplicarDano'.
+                    
+                    # FORMATO DE RESPOSTA
+                    [NARRAÇÃO]: Sua descrição do mundo e NPCs aqui.
+                    [PERGUNTA]: Uma pergunta curta sobre a próxima ação de Kaelen.
+                    """)
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(this.chatMemory).build())
-                // Passamos o objeto inteiro para a IA ler as anotações @Tool
                 .defaultTools(gameTools)
                 .build();
     }
 
     @GetMapping("/iniciar-jogo")
     public String iniciarJogo() {
-        // Limpa a memória da IA para começar uma nova sessão limpa
         chatMemory.clear("default");
-
-        // Limpa o banco e recria o Kaelen para evitar IDs duplicados nos testes
         jogadorRepository.deleteAll();
 
         Jogador heroi = new Jogador();
@@ -46,30 +55,31 @@ public class ChatController {
         heroi.setFisico(18);
         heroi.setAgilidade(10);
         heroi.setIntelecto(8);
-        heroi.setOrigem("Ex-soldado exilado que busca redenção.");
-
+        heroi.setOrigem("Ex-soldado exilado.");
         jogadorRepository.save(heroi);
 
+        // Retiramos a palavra "detalhadamente" para evitar fanfics
         return chatClient.prompt()
-                .system("És um Mestre de RPG Dark Fantasy. Narre a entrada do Kaelen na taverna e termine perguntando o que ele faz.")
+                .user("A aventura começou. Kaelen entra na taverna silenciosamente. Descreva o ambiente e quem o observa.")
                 .call()
                 .content();
     }
 
     @GetMapping("/jogar")
     public String jogar(@RequestParam String acao) {
-        // Busca o Kaelen (agora temos certeza que ele existe graças ao /iniciar-jogo)
         Jogador heroi = jogadorRepository.findAll().stream().findFirst().orElseThrow();
 
+        // Passamos o contexto rigidamente para manter a IA na linha
+        String instrucaoCurta = String.format(
+                "DADOS: [Nome: %s, HP: %d, Físico: %d]. " +
+                        "AÇÃO DO JOGADOR: %s. " +
+                        "REGRA VITAL: Se essa ação for perigosa ou causar ferimento, VOCÊ DEVE OBRIGATORIAMENTE executar a ferramenta 'aplicarDano' ANTES de responder. " +
+                        "INSTRUÇÃO FINAL: Narre a consequência dessa ação de forma visceral (máximo 2 parágrafos) e pergunte o que eu faço.",
+                heroi.getNome(), heroi.getHpAtual(), heroi.getFisico(), acao
+        );
+
         return chatClient.prompt()
-                .system("""
-                    És um Mestre de RPG Dark Fantasy.
-                    REGRAS:
-                    1. Usa a ferramenta 'consultarFicha' para ler atributos do SQLite sempre que necessário.
-                    2. Usa a ferramenta 'aplicarDano' para registrar ferimentos.
-                    3. Nunca narre as ações de Kaelen por ele.
-                    """)
-                .user("Ação de " + heroi.getNome() + ": " + acao)
+                .user(instrucaoCurta)
                 .call()
                 .content();
     }

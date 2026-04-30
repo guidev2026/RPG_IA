@@ -15,6 +15,7 @@ public class ChatConfig {
         // Deixamos o Spring fabricar a memória aqui.
         return MessageWindowChatMemory.builder()
                 .chatMemoryRepository(new InMemoryChatMemoryRepository())
+                .maxMessages(10)
                 .build();
     }
 }
